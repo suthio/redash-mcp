@@ -1249,8 +1249,8 @@ export class RedashClient {
       // Redash replaces options wholesale, so merge to keep selector/muted/template set earlier
       let payload = data;
       if (data.options) {
-        const existing = await this.client.get(`/api/alerts/${alertId}`);
-        payload = { ...data, options: { ...existing.data.options, ...data.options } };
+        const existing = await this.getAlert(alertId);
+        payload = { ...data, options: { ...existing.options, ...data.options } };
       }
       const response = await this.client.post(`/api/alerts/${alertId}`, payload);
       return response.data;

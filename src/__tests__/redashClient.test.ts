@@ -1582,6 +1582,7 @@ describe('RedashClient', () => {
 
       const result = await client.updateAlert(1, updateData);
 
+      expect(mockAxiosInstance.get).not.toHaveBeenCalled();
       expect(mockAxiosInstance.post).toHaveBeenCalledWith('/api/alerts/1', updateData);
       expect(result.name).toBe('Updated Alert');
     });
