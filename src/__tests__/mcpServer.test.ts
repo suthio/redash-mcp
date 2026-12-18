@@ -109,6 +109,25 @@ describe("Redash MCP server", () => {
     }
   });
 
+  it("defaults alert selector to first on create_alert unless given", async () => {
+    const createAlertSpy = jest.spyOn(redashClient, "createAlert").mockResolvedValue({ id: 1 } as never);
+    const connection = await connectDirectClient();
+    const options = { column: "c", op: ">", value: 1, custom_body: "{{QUERY_RESULT_VALUE}}" };
+
+    try {
+      await connection.client.callTool({ name: "create_alert", arguments: { name: "a", query_id: 1, options } });
+      await connection.client.callTool({
+        name: "create_alert",
+        arguments: { name: "b", query_id: 1, options: { ...options, selector: "max" } },
+      });
+
+      expect(createAlertSpy.mock.calls[0][0].options).toEqual({ selector: "first", ...options });
+      expect(createAlertSpy.mock.calls[1][0].options).toEqual({ ...options, selector: "max" });
+    } finally {
+      await connection.close();
+    }
+  });
+
   it("passes pagination and search arguments through get_schema", async () => {
     const schemaPage = {
       page: 2,
