@@ -282,11 +282,10 @@ export interface RedashWidget {
 
 export interface CreateWidgetRequest {
   dashboard_id: number;
-  // Redash pops this key unconditionally, so text widgets must send null
-  visualization_id: number | null;
+  visualization_id?: number | null;
   text?: string;
   width: number;
-  options: any;
+  options?: any;
 }
 
 // Redash overwrites both fields on every update and ignores everything else
@@ -1446,9 +1445,8 @@ export class RedashClient {
   // Create a new widget
   async createWidget(data: CreateWidgetRequest): Promise<RedashWidget> {
     try {
-      // Redash's widgets.py does widget_properties.pop("visualization_id") with no default,
-      // so an omitted key (JSON.stringify drops undefined) raises a server-side 500 for text widgets.
-      const payload = { ...data, visualization_id: data.visualization_id ?? null };
+      // Redash pops visualization_id with no default: an omitted key returns 500
+      const payload = { ...data, visualization_id: data.visualization_id ?? null, options: data.options ?? {} };
       const response = await this.client.post('/api/widgets', payload);
       return response.data;
     } catch (error) {
