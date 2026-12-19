@@ -1,5 +1,24 @@
 # Changelog
 
+## [v0.1.3](https://github.com/suthio/redash-mcp/compare/v0.1.2...v0.1.3) - 2026-12-19
+
+- fix: send legacy flag for dashboard slug lookups by @jahales in https://github.com/suthio/redash-mcp/pull/132
+- Support alert selector/muted and merge options on update_alert by @deemoowoor in https://github.com/suthio/redash-mcp/pull/117
+- fix: send visualization_id as null for text widgets (fixes #99) by @deemoowoor in https://github.com/suthio/redash-mcp/pull/100
+- Fix widget tools clobbering options and text widget creation by @adrianoesch in https://github.com/suthio/redash-mcp/pull/111
+- chore(deps): bump actions/dependency-review-action from 5.0.0 to 5.0.1 by @dependabot[bot] in https://github.com/suthio/redash-mcp/pull/133
+- chore(deps): bump sigstore/cosign-installer from 4.1.3 to 4.1.4 by @dependabot[bot] in https://github.com/suthio/redash-mcp/pull/136
+- chore(deps-dev): bump @types/node from 26.6.6 to 26.6.11 by @dependabot[bot] in https://github.com/suthio/redash-mcp/pull/137
+- chore(deps): bump hono from 4.13.19 to 4.13.23 by @dependabot[bot] in https://github.com/suthio/redash-mcp/pull/138
+- Repair absent selectors on legacy alert option updates by @suthio in https://github.com/suthio/redash-mcp/pull/120
+- Limit MCP tool arguments and verify HTTP request size handling by @suthio in https://github.com/suthio/redash-mcp/pull/122
+- chore(deps): bump @opentelemetry/instrumentation from 0.301.2 to 0.302.0 by @dependabot[bot] in https://github.com/suthio/redash-mcp/pull/141
+- chore(deps): bump @opentelemetry/exporter-logs-otlp-http from 0.301.2 to 0.302.0 by @dependabot[bot] in https://github.com/suthio/redash-mcp/pull/139
+- chore(deps): bump @opentelemetry/exporter-metrics-otlp-http from 0.301.2 to 0.302.0 by @dependabot[bot] in https://github.com/suthio/redash-mcp/pull/140
+- chore(deps): bump @opentelemetry/sdk-metrics from 3.1.1 to 3.1.2 by @dependabot[bot] in https://github.com/suthio/redash-mcp/pull/142
+- chore(deps): bump @opentelemetry/resources from 3.1.1 to 3.1.2 by @dependabot[bot] in https://github.com/suthio/redash-mcp/pull/143
+- chore(deps): bump @hono/node-server from 2.1.9 to 2.1.11 by @dependabot[bot] in https://github.com/suthio/redash-mcp/pull/135
+
 ## Unreleased
 
 ### Widget tool compatibility
