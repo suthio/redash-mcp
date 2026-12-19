@@ -747,9 +747,9 @@ describe('RedashClient', () => {
 
       const result = await client.getDashboardBySlug('test-dashboard');
 
-      expect(mockAxiosInstance.get).toHaveBeenCalledWith('/api/dashboards/test-dashboard', {
-        params: { legacy: null }
-      });
+      const [[url, config]] = mockAxiosInstance.get.mock.calls;
+      const realAxios = jest.requireActual<typeof import('axios')>('axios').default;
+      expect(realAxios.getUri({ ...config, url })).toBe('/api/dashboards/test-dashboard?legacy=true');
       expect(result).toEqual(mockDashboard);
     });
 
@@ -1581,8 +1581,68 @@ describe('RedashClient', () => {
 
       const result = await client.updateAlert(1, updateData);
 
+      expect(mockAxiosInstance.get).not.toHaveBeenCalled();
       expect(mockAxiosInstance.post).toHaveBeenCalledWith('/api/alerts/1', updateData);
       expect(result.name).toBe('Updated Alert');
+    });
+
+    it('should merge options over the existing ones so selector and muted survive', async () => {
+      mockAxiosInstance.get.mockResolvedValue({
+        data: { id: 1, options: { column: 'c', op: '>', value: 1, selector: 'first', muted: true } }
+      });
+      mockAxiosInstance.post.mockResolvedValue({ data: { id: 1 } });
+
+      await client.updateAlert(1, { options: { value: 5 } });
+
+      expect(mockAxiosInstance.get).toHaveBeenCalledWith('/api/alerts/1');
+      expect(mockAxiosInstance.post).toHaveBeenCalledWith('/api/alerts/1', {
+        options: { column: 'c', op: '>', value: 5, selector: 'first', muted: true }
+      });
+    });
+
+    it('should send selector when set explicitly', async () => {
+      mockAxiosInstance.get.mockResolvedValue({ data: { id: 1, options: { column: 'c', op: '>', value: 1 } } });
+      mockAxiosInstance.post.mockResolvedValue({ data: { id: 1 } });
+
+      await client.updateAlert(1, { options: { selector: 'max' } });
+
+      expect(mockAxiosInstance.post).toHaveBeenCalledWith('/api/alerts/1', {
+        options: { column: 'c', op: '>', value: 1, selector: 'max' }
+      });
+    });
+
+    it.each([{ value: 5 }, {}])('repairs a legacy missing selector on an options update %j', async patch => {
+      const stored = { column: 'c', op: '>', value: 1, muted: true, custom_body: 'value {{QUERY_RESULT_VALUE}}', custom_subject: 'subject', template: 'legacy' };
+      mockAxiosInstance.get.mockResolvedValue({ data: { id: 1, options: stored } });
+      mockAxiosInstance.post.mockResolvedValue({ data: { id: 1 } });
+      await client.updateAlert(1, { options: patch });
+      expect(mockAxiosInstance.post).toHaveBeenCalledWith('/api/alerts/1', {
+        options: { ...stored, ...patch, selector: 'first' },
+      });
+    });
+
+    it.each(['first', 'min', 'max', '', null, 'version-specific'])('preserves an existing explicit selector %j', async selector => {
+      mockAxiosInstance.get.mockResolvedValue({ data: { id: 1, options: { column: 'c', op: '>', value: 1, selector } } });
+      mockAxiosInstance.post.mockResolvedValue({ data: { id: 1 } });
+      await client.updateAlert(1, { options: { value: 5 } });
+      expect(mockAxiosInstance.post).toHaveBeenCalledWith('/api/alerts/1', {
+        options: { column: 'c', op: '>', value: 5, selector },
+      });
+    });
+
+    it('does not overwrite an explicit replacement selector while repairing legacy options', async () => {
+      mockAxiosInstance.get.mockResolvedValue({ data: { id: 1, options: { column: 'c', op: '>', value: 1 } } });
+      mockAxiosInstance.post.mockResolvedValue({ data: { id: 1 } });
+      await client.updateAlert(1, { options: { selector: 'min', muted: false, custom_body: '' } });
+      expect(mockAxiosInstance.post).toHaveBeenCalledWith('/api/alerts/1', {
+        options: { column: 'c', op: '>', value: 1, selector: 'min', muted: false, custom_body: '' },
+      });
+    });
+
+    it('does not write if the existing alert cannot be read', async () => {
+      mockAxiosInstance.get.mockRejectedValue(new Error('read denied'));
+      await expect(client.updateAlert(1, { options: { value: 5 } })).rejects.toThrow('read denied');
+      expect(mockAxiosInstance.post).not.toHaveBeenCalled();
     });
   });
 
@@ -1746,20 +1806,26 @@ describe('RedashClient', () => {
   });
 
   describe('getWidget', () => {
-    it('should fetch a specific widget', async () => {
-      const mockWidget = { id: 1, dashboard_id: 1, width: 3 };
-      mockAxiosInstance.get.mockResolvedValue({ data: mockWidget });
+    it('should read the widget from its dashboard', async () => {
+      const mockWidget = { id: 1, dashboard_id: 7, width: 3, options: { position: { col: 6 } } };
+      mockAxiosInstance.get.mockResolvedValue({ data: { id: 7, widgets: [{ id: 2 }, mockWidget] } });
 
-      const result = await client.getWidget(1);
+      const result = await client.getWidget(1, 7);
 
-      expect(mockAxiosInstance.get).toHaveBeenCalledWith('/api/widgets/1');
+      expect(mockAxiosInstance.get).toHaveBeenCalledWith('/api/dashboards/7');
       expect(result).toEqual(mockWidget);
+    });
+
+    it('should fail when the widget is not on the dashboard', async () => {
+      mockAxiosInstance.get.mockResolvedValue({ data: { id: 7, widgets: [{ id: 2 }] } });
+
+      await expect(client.getWidget(1, 7)).rejects.toThrow('Widget 1 does not belong to dashboard 7');
     });
   });
 
   describe('createWidget', () => {
     it('should create a new widget', async () => {
-      const widgetData = { dashboard_id: 1, visualization_id: 1, width: 3 };
+      const widgetData = { dashboard_id: 1, visualization_id: 1, width: 3, options: {} };
       const mockResponse = { data: { id: 1, ...widgetData } };
       mockAxiosInstance.post.mockResolvedValue(mockResponse);
 
@@ -1768,17 +1834,32 @@ describe('RedashClient', () => {
       expect(mockAxiosInstance.post).toHaveBeenCalledWith('/api/widgets', widgetData);
       expect(result).toEqual(mockResponse.data);
     });
+
+    it('should send visualization_id as null and empty options for text widgets', async () => {
+      const widgetData = { dashboard_id: 1, text: 'Some text', width: 3 };
+      const mockResponse = { data: { id: 2, ...widgetData, visualization_id: null } };
+      mockAxiosInstance.post.mockResolvedValue(mockResponse);
+
+      const result = await client.createWidget(widgetData);
+
+      expect(mockAxiosInstance.post).toHaveBeenCalledWith('/api/widgets', {
+        ...widgetData,
+        visualization_id: null,
+        options: {},
+      });
+      expect(result).toEqual(mockResponse.data);
+    });
   });
 
   describe('updateWidget', () => {
     it('should update a widget', async () => {
-      const updateData = { width: 6 };
+      const updateData = { text: '## Title', options: { position: { col: 6 } } };
       mockAxiosInstance.post.mockResolvedValue({ data: { id: 1, ...updateData } });
 
       const result = await client.updateWidget(1, updateData);
 
       expect(mockAxiosInstance.post).toHaveBeenCalledWith('/api/widgets/1', updateData);
-      expect(result.width).toBe(6);
+      expect(result.text).toBe('## Title');
     });
   });
 
