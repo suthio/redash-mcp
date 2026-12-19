@@ -71,7 +71,7 @@
     "@opentelemetry/exporter-trace-otlp-http": "^0.301.2",
     "@opentelemetry/exporter-trace-otlp-proto": "^0.301.2",
     "@opentelemetry/host-metrics": "^0.40.0",
-    "@opentelemetry/instrumentation": "^0.301.2",
+    "@opentelemetry/instrumentation": "^0.302.0",
     "@opentelemetry/instrumentation-http": "^0.301.2",
     "@opentelemetry/instrumentation-runtime-node": "^0.38.0",
     "@opentelemetry/resources": "^3.1.1",
