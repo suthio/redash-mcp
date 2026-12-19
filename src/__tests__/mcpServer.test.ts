@@ -7,6 +7,7 @@ import { createRedashMcpServer, startStdioServer, toolDefinitions } from "../ind
 import { PACKAGE_VERSION } from "../packageInfo.js";
 import { getRedashClient } from "../redashClient.js";
 import { CLIENT_VERSION_MATRIX } from "./clientFixtures.js";
+import { MAX_TOOL_INPUT_ELEMENTS } from "../inputLimits.js";
 
 const redashClient = getRedashClient();
 
@@ -23,6 +24,50 @@ describe("Redash MCP server", () => {
 
   it("defines all 67 public tools", () => {
     expect(toolDefinitions).toHaveLength(67);
+  });
+
+  it.each([MAX_TOOL_INPUT_ELEMENTS - 1, MAX_TOOL_INPUT_ELEMENTS, MAX_TOOL_INPUT_ELEMENTS + 1])(
+    "bounds tool arguments at %i elements before calling Redash",
+    async (elements) => {
+      const create = jest.spyOn(redashClient, "createWidget").mockResolvedValue({
+        id: 1, dashboard_id: 1, width: 1, options: {},
+      });
+      const connection = await connectDirectClient();
+      try {
+        // Three top-level keys plus the options record's keys.
+        const options = Object.fromEntries(Array.from({ length: elements - 3 }, (_, i) => [`k${i}`, i]));
+        const result = await connection.client.callTool({
+          name: "create_widget", arguments: { dashboard_id: 1, width: 1, options },
+        });
+        expect(result.isError === true).toBe(elements > MAX_TOOL_INPUT_ELEMENTS);
+        expect(create).toHaveBeenCalledTimes(elements > MAX_TOOL_INPUT_ELEMENTS ? 0 : 1);
+      } finally { await connection.close(); }
+    },
+  );
+
+  it("allows a 1,000-widget bulk layout with every supported position field", async () => {
+    const widgets = Array.from({ length: 1_000 }, (_, id) => ({
+      id, dashboard_id: 1, width: 1, text: "", options: {},
+    }));
+    jest.spyOn(redashClient, "getDashboard").mockResolvedValue({
+      id: 1, name: "Layout", slug: "layout", tags: [], widgets,
+      is_archived: false, is_draft: false, dashboard_filters_enabled: false,
+      created_at: "2026-01-01", updated_at: "2026-01-01", version: 1,
+    });
+    const update = jest.spyOn(redashClient, "updateWidget").mockImplementation(async (id, data) => ({
+      ...widgets[id], ...data,
+    }));
+    const connection = await connectDirectClient();
+    try {
+      const result = await connection.client.callTool({
+        name: "update_dashboard_layout",
+        arguments: { dashboardId: 1, widgets: widgets.map(({ id }) => ({
+          widgetId: id, position: { col: 0, row: id, sizeX: 6, sizeY: 3, autoHeight: false },
+        })) },
+      });
+      expect(result.isError).not.toBe(true);
+      expect(update).toHaveBeenCalledTimes(1_000);
+    } finally { await connection.close(); }
   });
 
   it("advertises the published package version", async () => {
@@ -107,6 +152,178 @@ describe("Redash MCP server", () => {
     } finally {
       await connection.close();
     }
+  });
+
+  it("defaults alert selector to first on create_alert unless given", async () => {
+    const createAlertSpy = jest.spyOn(redashClient, "createAlert").mockResolvedValue({ id: 1 } as never);
+    const connection = await connectDirectClient();
+    const options = { column: "c", op: ">", value: 1, custom_body: "{{QUERY_RESULT_VALUE}}" };
+
+    try {
+      await connection.client.callTool({ name: "create_alert", arguments: { name: "a", query_id: 1, options } });
+      await connection.client.callTool({
+        name: "create_alert",
+        arguments: { name: "b", query_id: 1, options: { ...options, selector: "max" } },
+      });
+
+      expect(createAlertSpy.mock.calls[0][0].options).toEqual({ selector: "first", ...options });
+      expect(createAlertSpy.mock.calls[1][0].options).toEqual({ ...options, selector: "max" });
+    } finally {
+      await connection.close();
+    }
+  });
+
+  describe("widget tools", () => {
+    const storedOptions = {
+      position: { col: 0, row: 0, sizeX: 6, sizeY: 20 },
+      parameterMappings: {
+        window: { name: "window", type: "dashboard-level", mapTo: "window", title: "Window" },
+      },
+    };
+
+    beforeEach(() => {
+      jest.spyOn(redashClient, "getDashboard").mockResolvedValue({
+        id: 53,
+        widgets: [{ id: 317, dashboard_id: 53, width: 1, text: "", options: storedOptions }],
+      } as never);
+    });
+
+    it("keeps parameter mappings when moving a widget", async () => {
+      const updateSpy = jest.spyOn(redashClient, "updateWidget").mockResolvedValue({ id: 317 } as never);
+      const connection = await connectDirectClient();
+
+      try {
+        const result = await connection.client.callTool({
+          name: "update_widget_layout",
+          arguments: { widgetId: 317, dashboardId: 53, position: { row: 2 } },
+        });
+
+        expect(result.isError).not.toBe(true);
+        expect(updateSpy).toHaveBeenCalledWith(317, {
+          text: "",
+          options: {
+            ...storedOptions,
+            position: { ...storedOptions.position, row: 2 },
+          },
+        });
+      } finally {
+        await connection.close();
+      }
+    });
+
+    it("keeps the position when updating parameter mappings", async () => {
+      const updateSpy = jest.spyOn(redashClient, "updateWidget").mockResolvedValue({ id: 317 } as never);
+      const connection = await connectDirectClient();
+
+      try {
+        const result = await connection.client.callTool({
+          name: "update_widget_parameter_mappings",
+          arguments: {
+            widgetId: 317,
+            dashboardId: 53,
+            parameterMappings: [{ name: "variant", type: "static-value", value: "subs_b" }],
+          },
+        });
+
+        expect(result.isError).not.toBe(true);
+        const [, sent] = updateSpy.mock.calls[0];
+        expect(sent.options.position).toEqual(storedOptions.position);
+        expect(Object.keys(sent.options.parameterMappings).sort()).toEqual(["variant", "window"]);
+      } finally {
+        await connection.close();
+      }
+    });
+
+    it("sends text and stored options when update_widget only changes text", async () => {
+      const updateSpy = jest.spyOn(redashClient, "updateWidget").mockResolvedValue({ id: 317 } as never);
+      const connection = await connectDirectClient();
+
+      try {
+        await connection.client.callTool({
+          name: "update_widget",
+          arguments: { widgetId: 317, dashboardId: 53, text: "## subs_b" },
+        });
+
+        expect(updateSpy).toHaveBeenCalledWith(317, { text: "## subs_b", options: storedOptions });
+      } finally {
+        await connection.close();
+      }
+    });
+
+    it("preserves complete updates without a dashboard ID, including empty text", async () => {
+      const readSpy = jest.spyOn(redashClient, "getWidget");
+      const updateSpy = jest.spyOn(redashClient, "updateWidget").mockResolvedValue({ id: 317 } as never);
+      const connection = await connectDirectClient();
+      try {
+        const result = await connection.client.callTool({
+          name: "update_widget",
+          arguments: { widgetId: 317, text: "", options: {} },
+        });
+        expect(result.isError).not.toBe(true);
+        expect(readSpy).not.toHaveBeenCalled();
+        expect(updateSpy).toHaveBeenCalledWith(317, { text: "", options: {} });
+      } finally {
+        await connection.close();
+      }
+    });
+
+    it.each([
+      { text: "new text" },
+      { options: {} },
+      { position: { row: 2 } },
+      {},
+    ])("rejects partial updates without a dashboard ID before writing: %j", async (patch) => {
+      const readSpy = jest.spyOn(redashClient, "getWidget");
+      const updateSpy = jest.spyOn(redashClient, "updateWidget");
+      const connection = await connectDirectClient();
+      try {
+        const result = await connection.client.callTool({
+          name: "update_widget", arguments: { widgetId: 317, ...patch },
+        });
+        expect(result.isError).toBe(true);
+        expect(JSON.stringify(result.content)).toContain("Add dashboardId");
+        expect(readSpy).not.toHaveBeenCalled();
+        expect(updateSpy).not.toHaveBeenCalled();
+      } finally {
+        await connection.close();
+      }
+    });
+
+    it("applies a position patch to explicitly supplied replacement options without reading", async () => {
+      const readSpy = jest.spyOn(redashClient, "getWidget");
+      const updateSpy = jest.spyOn(redashClient, "updateWidget").mockResolvedValue({ id: 317 } as never);
+      const connection = await connectDirectClient();
+      try {
+        const result = await connection.client.callTool({
+          name: "update_widget",
+          arguments: { widgetId: 317, text: "Title", options: storedOptions, position: { row: 2 } },
+        });
+        expect(result.isError).not.toBe(true);
+        expect(readSpy).not.toHaveBeenCalled();
+        expect(updateSpy).toHaveBeenCalledWith(317, {
+          text: "Title",
+          options: { ...storedOptions, position: { ...storedOptions.position, row: 2 } },
+        });
+      } finally {
+        await connection.close();
+      }
+    });
+
+    it("sends a null visualization_id for text widgets", async () => {
+      const createSpy = jest.spyOn(redashClient, "createWidget").mockResolvedValue({ id: 400 } as never);
+      const connection = await connectDirectClient();
+
+      try {
+        await connection.client.callTool({
+          name: "create_widget",
+          arguments: { dashboard_id: 53, width: 1, text: "## subs_b" },
+        });
+
+        expect(createSpy).toHaveBeenCalledWith(expect.objectContaining({ visualization_id: null, text: "## subs_b" }));
+      } finally {
+        await connection.close();
+      }
+    });
   });
 
   it("passes pagination and search arguments through get_schema", async () => {

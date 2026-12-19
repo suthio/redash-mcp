@@ -210,6 +210,7 @@ export interface RedashAlert {
     value: number | string;
     custom_subject?: string;
     custom_body?: string;
+    selector?: 'first' | 'min' | 'max';
     muted?: boolean;
   };
   state: string;
@@ -228,6 +229,8 @@ export interface CreateAlertRequest {
     value: number | string;
     custom_subject?: string;
     custom_body?: string;
+    selector?: 'first' | 'min' | 'max';
+    muted?: boolean;
   };
   rearm?: number | null;
 }
@@ -241,6 +244,8 @@ export interface UpdateAlertRequest {
     value?: number | string;
     custom_subject?: string;
     custom_body?: string;
+    selector?: 'first' | 'min' | 'max';
+    muted?: boolean;
   };
   rearm?: number | null;
 }
@@ -277,17 +282,16 @@ export interface RedashWidget {
 
 export interface CreateWidgetRequest {
   dashboard_id: number;
-  visualization_id?: number;
+  visualization_id?: number | null;
   text?: string;
   width: number;
   options?: any;
 }
 
+// Redash overwrites both fields on every update and ignores everything else
 export interface UpdateWidgetRequest {
-  visualization_id?: number;
-  text?: string;
-  width?: number;
-  options?: any;
+  text: string;
+  options: any;
 }
 
 // Query Snippet interfaces
@@ -739,7 +743,7 @@ export class RedashClient {
   async getDashboardBySlug(slug: string): Promise<RedashDashboard> {
     try {
       const response = await this.client.get(`/api/dashboards/${slug}`, {
-        params: { legacy: null }
+        params: { legacy: true }
       });
       return response.data;
     } catch (error) {
@@ -1241,7 +1245,18 @@ export class RedashClient {
   // Update an existing alert
   async updateAlert(alertId: number, data: UpdateAlertRequest): Promise<RedashAlert> {
     try {
-      const response = await this.client.post(`/api/alerts/${alertId}`, data);
+      // Redash replaces options wholesale, so merge to keep selector/muted/template set earlier
+      let payload = data;
+      if (data.options) {
+        const { options: stored } = await this.getAlert(alertId);
+        const options = { ...stored, ...data.options };
+        // Older alerts may lack a selector. Preserve explicit values, including null.
+        if (stored && typeof stored === 'object' && !Array.isArray(stored) && !Object.hasOwn(options, 'selector')) {
+          options.selector = 'first';
+        }
+        payload = { ...data, options };
+      }
+      const response = await this.client.post(`/api/alerts/${alertId}`, payload);
       return response.data;
     } catch (error) {
       logger.error(`Error updating alert ${alertId}: ${error}`);
@@ -1417,11 +1432,15 @@ export class RedashClient {
     }
   }
 
-  // Get a specific widget by ID
-  async getWidget(widgetId: number): Promise<RedashWidget> {
+  // Redash has no GET /api/widgets/:id; widgets are only readable through their dashboard
+  async getWidget(widgetId: number, dashboardId: number): Promise<RedashWidget> {
     try {
-      const response = await this.client.get(`/api/widgets/${widgetId}`);
-      return response.data;
+      const dashboard = await this.getDashboard(dashboardId);
+      const widget = (dashboard.widgets || []).find((candidate) => candidate.id === widgetId);
+      if (!widget) {
+        throw new Error(`Widget ${widgetId} does not belong to dashboard ${dashboardId}`);
+      }
+      return widget;
     } catch (error) {
       logger.error(`Error fetching widget ${widgetId}: ${error}`);
       throw new Error(`Failed to fetch widget ${widgetId}: ${error instanceof Error ? error.message : String(error)}`);
@@ -1431,7 +1450,9 @@ export class RedashClient {
   // Create a new widget
   async createWidget(data: CreateWidgetRequest): Promise<RedashWidget> {
     try {
-      const response = await this.client.post('/api/widgets', data);
+      // Redash pops visualization_id with no default: an omitted key returns 500
+      const payload = { ...data, visualization_id: data.visualization_id ?? null, options: data.options ?? {} };
+      const response = await this.client.post('/api/widgets', payload);
       return response.data;
     } catch (error) {
       logger.error(`Error creating widget: ${error}`);

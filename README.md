@@ -166,6 +166,14 @@ Host and Origin allowlists protect against DNS rebinding and unwanted browser or
 
 HTTP mode is stateless: the server does not issue `Mcp-Session-Id`, does not provide a standalone GET SSE stream, and handles each `POST /mcp` with a fresh MCP server instance. Both current MCP clients and 2025-era Streamable HTTP clients use that same URL. `GET /mcp` and `DELETE /mcp` return `405 Method Not Allowed`.
 
+The HTTP server rejects JSON bodies larger than 4 MiB with HTTP 413 before
+parsing them. This also applies to chunked requests.
+
+Over HTTP and stdio, each tool call accepts up to 10,000 object keys and array
+entries across all levels of its arguments. The server checks this limit before
+schema validation. A SQL string counts as a single value. A layout update with
+1,000 widgets and all five position fields per widget fits within the limit.
+
 The default bind is localhost-only (`127.0.0.1`) with Host and Origin protection. Browser requests from allowed origins receive CORS response headers; other origins are rejected with `403 Forbidden`.
 
 `GET http://127.0.0.1:3000/healthz` returns `200 OK` with the body `ok` for lightweight health checks. It uses the same Host and Origin allowlists as the MCP endpoint and does not contact Redash. If `MCP_HTTP_PATH=/healthz`, that URL remains the MCP endpoint and the standalone health check is disabled with a startup warning.
@@ -354,6 +362,16 @@ docker buildx imagetools inspect ghcr.io/suthio/redash-mcp:latest --format '{{js
 
 ## Available Tools
 
+### Alert updates
+
+When you pass `options` to `update_alert`, the tool merges your changes with the
+stored options. If a legacy alert has no `selector` key, the tool adds `"first"`
+so Redash can render custom notification templates. Pass `"options": {}` to
+add the missing selector without changing any other settings.
+
+The tool preserves existing selectors, including empty, null, or unknown values,
+unless you supply a replacement. A name-only update leaves options untouched.
+
 ### Query Management
 - `list_queries`: List all available queries in Redash
 - `get_query`: Get details of a specific query
@@ -407,6 +425,28 @@ therefore returned with all of its field paths even when `pageSize` is `1`.
 - `update_widget_layout`: Move or resize a single widget
 - `get_widget_parameter_mappings`: Inspect a widget's parameter mappings
 - `update_widget_parameter_mappings`: Update a widget's parameter mappings
+
+### Widget tool migration
+
+Widget reads now use the dashboard API because Redash does not expose `GET /api/widgets/:id`. Add the owning `dashboardId` when calling `get_widget`, `get_widget_parameter_mappings`, `update_widget_layout`, or `update_widget_parameter_mappings`.
+
+For `update_widget`, `dashboardId` is required only when `text` or `options` is omitted. The tool reads the stored fields before applying a partial update, preserving existing text, layout, and parameter mappings. Calls supplying both `text` and `options` still work without `dashboardId`; `options` replaces the entire stored options object, so use this form only for an intentional full replacement.
+
+For example, a text-only update should change from:
+
+```json
+{"widgetId": 317, "text": "Updated title"}
+```
+
+to:
+
+```json
+{"widgetId": 317, "dashboardId": 53, "text": "Updated title"}
+```
+
+Use `list_dashboards` to find the dashboard ID, then `get_dashboard` or `get_dashboard_layout` to find its widget IDs. A partial `update_widget` call without `dashboardId` returns an actionable error without writing anything. MCP clients should refresh their tool definitions after upgrading; fixed scripts must add the argument explicitly.
+
+`update_widget` no longer advertises `width` or `visualization_id`, which Redash ignores on updates. Use `position.sizeX` for grid width; changing the visualization requires creating a replacement widget.
 
 ### Visualization Management
 - `create_visualization`: Create a new visualization for a query
