@@ -1248,8 +1248,13 @@ export class RedashClient {
       // Redash replaces options wholesale, so merge to keep selector/muted/template set earlier
       let payload = data;
       if (data.options) {
-        const existing = await this.getAlert(alertId);
-        payload = { ...data, options: { ...existing.options, ...data.options } };
+        const { options: stored } = await this.getAlert(alertId);
+        const options = { ...stored, ...data.options };
+        // Older alerts may lack a selector. Preserve explicit values, including null.
+        if (stored && typeof stored === 'object' && !Array.isArray(stored) && !Object.hasOwn(options, 'selector')) {
+          options.selector = 'first';
+        }
+        payload = { ...data, options };
       }
       const response = await this.client.post(`/api/alerts/${alertId}`, payload);
       return response.data;

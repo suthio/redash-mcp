@@ -354,6 +354,16 @@ docker buildx imagetools inspect ghcr.io/suthio/redash-mcp:latest --format '{{js
 
 ## Available Tools
 
+### Alert updates
+
+When you pass `options` to `update_alert`, the tool merges your changes with the
+stored options. If a legacy alert has no `selector` key, the tool adds `"first"`
+so Redash can render custom notification templates. Pass `"options": {}` to
+add the missing selector without changing any other settings.
+
+The tool preserves existing selectors, including empty, null, or unknown values,
+unless you supply a replacement. A name-only update leaves options untouched.
+
 ### Query Management
 - `list_queries`: List all available queries in Redash
 - `get_query`: Get details of a specific query
