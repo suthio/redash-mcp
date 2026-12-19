@@ -210,6 +210,7 @@ export interface RedashAlert {
     value: number | string;
     custom_subject?: string;
     custom_body?: string;
+    selector?: 'first' | 'min' | 'max';
     muted?: boolean;
   };
   state: string;
@@ -228,6 +229,8 @@ export interface CreateAlertRequest {
     value: number | string;
     custom_subject?: string;
     custom_body?: string;
+    selector?: 'first' | 'min' | 'max';
+    muted?: boolean;
   };
   rearm?: number | null;
 }
@@ -241,6 +244,8 @@ export interface UpdateAlertRequest {
     value?: number | string;
     custom_subject?: string;
     custom_body?: string;
+    selector?: 'first' | 'min' | 'max';
+    muted?: boolean;
   };
   rearm?: number | null;
 }
@@ -739,7 +744,7 @@ export class RedashClient {
   async getDashboardBySlug(slug: string): Promise<RedashDashboard> {
     try {
       const response = await this.client.get(`/api/dashboards/${slug}`, {
-        params: { legacy: null }
+        params: { legacy: true }
       });
       return response.data;
     } catch (error) {
@@ -1241,7 +1246,13 @@ export class RedashClient {
   // Update an existing alert
   async updateAlert(alertId: number, data: UpdateAlertRequest): Promise<RedashAlert> {
     try {
-      const response = await this.client.post(`/api/alerts/${alertId}`, data);
+      // Redash replaces options wholesale, so merge to keep selector/muted/template set earlier
+      let payload = data;
+      if (data.options) {
+        const existing = await this.getAlert(alertId);
+        payload = { ...data, options: { ...existing.options, ...data.options } };
+      }
+      const response = await this.client.post(`/api/alerts/${alertId}`, payload);
       return response.data;
     } catch (error) {
       logger.error(`Error updating alert ${alertId}: ${error}`);
@@ -1431,7 +1442,10 @@ export class RedashClient {
   // Create a new widget
   async createWidget(data: CreateWidgetRequest): Promise<RedashWidget> {
     try {
-      const response = await this.client.post('/api/widgets', data);
+      // Redash's widgets.py does widget_properties.pop("visualization_id") with no default,
+      // so an omitted key (JSON.stringify drops undefined) raises a server-side 500 for text widgets.
+      const payload = { ...data, visualization_id: data.visualization_id ?? null };
+      const response = await this.client.post('/api/widgets', payload);
       return response.data;
     } catch (error) {
       logger.error(`Error creating widget: ${error}`);

@@ -14,8 +14,6 @@ import {
   validateOriginHeader,
 } from "@modelcontextprotocol/server";
 import { cors } from "hono/cors";
-import { Hono } from "hono";
-import { bodyLimit } from "hono/body-limit";
 import { MAX_HTTP_REQUEST_BYTES } from "./inputLimits.js";
 import { createRedashMcpServer } from "./index.js";
 import { logger } from "./logger.js";
@@ -56,6 +54,7 @@ export async function startHttpServer(config: HttpServerConfig): Promise<HttpSer
     host: config.host,
     allowedHosts: config.allowedHosts,
     allowedOrigins: config.allowedOrigins,
+    maxRequestBodySize: MAX_HTTP_REQUEST_BYTES,
   });
   const handler = createMcpHandler(
     () => createRedashMcpServer({
@@ -121,13 +120,7 @@ export async function startHttpServer(config: HttpServerConfig): Promise<HttpSer
     );
   }
 
-  // The adapter installs its JSON parser before our routes. Wrap the whole
-  // app so oversized bodies are rejected before that parser clones/decodes
-  // them, including requests without Content-Length (chunked transfer).
-  const boundedApp = new Hono();
-  boundedApp.use("*", bodyLimit({ maxSize: MAX_HTTP_REQUEST_BYTES }));
-  boundedApp.route("/", app);
-  const honoListener = getRequestListener(boundedApp.fetch, { hostname: config.host });
+  const honoListener = getRequestListener(app.fetch, { hostname: config.host });
 
   return new Promise((resolve, reject) => {
     const httpServer = createServer((request, response) => {

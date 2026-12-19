@@ -21,8 +21,8 @@ Model Context Protocol (MCP) server for integrating Redash with AI assistants li
 
 ## Prerequisites
 
-- Node.js (v22.13 or later)
-- Corepack (included with Node.js 22; it selects the pnpm version pinned in `package.json`)
+- Node.js (v26 or later)
+- pnpm (use the version pinned in `package.json` when building from source)
 - Access to a Redash instance
 - Redash API key
 
@@ -70,9 +70,9 @@ Notes:
    cd redash-mcp
    ```
 
-2. Enable Corepack and install dependencies:
+2. Install the pinned pnpm version and project dependencies:
    ```bash
-   corepack enable
+   npm install --global --ignore-scripts --registry=https://npm.flatt.tech/ "$(node -p 'require("./package.json").packageManager')"
    pnpm install
    ```
 
@@ -166,17 +166,13 @@ Host and Origin allowlists protect against DNS rebinding and unwanted browser or
 
 HTTP mode is stateless: the server does not issue `Mcp-Session-Id`, does not provide a standalone GET SSE stream, and handles each `POST /mcp` with a fresh MCP server instance. Both current MCP clients and 2025-era Streamable HTTP clients use that same URL. `GET /mcp` and `DELETE /mcp` return `405 Method Not Allowed`.
 
-HTTP request bodies are limited to 4 MiB before JSON parsing, including chunked
-requests. Tool arguments are limited to 10,000 object keys and array entries
-across their nested structure, before schema validation. Strings count as one
-value rather than one element per character, so long SQL remains usable within
-the HTTP byte limit. The element limit also applies to stdio tools. A layout
-update containing 1,000 widgets with all five position fields each fits this limit.
+The HTTP server rejects JSON bodies larger than 4 MiB with HTTP 413 before
+parsing them. This also applies to chunked requests.
 
-When upgrading an existing installation, refresh its dependency lockfile and
-audit it: an application lockfile can retain an old `follow-redirects` even
-though Axios's range permits the patched version. This repository's pnpm
-lockfile does not replace the lockfile of an npm package consumer.
+Over HTTP and stdio, each tool call accepts up to 10,000 object keys and array
+entries across all levels of its arguments. The server checks this limit before
+schema validation. A SQL string counts as a single value. A layout update with
+1,000 widgets and all five position fields per widget fits within the limit.
 
 The default bind is localhost-only (`127.0.0.1`) with Host and Origin protection. Browser requests from allowed origins receive CORS response headers; other origins are rejected with `403 Forbidden`.
 
@@ -345,7 +341,24 @@ docker run --rm -p 127.0.0.1:3000:3000 \
 ```
 
 The container runs Streamable HTTP internally on `0.0.0.0:3000`, while the example publishes that port on the host's loopback interface only. Its default Host and Origin allowlists accept localhost access. When placing the container behind an authenticated reverse proxy or a private cluster service, set `MCP_HTTP_ALLOWED_HOSTS` and `MCP_HTTP_ALLOWED_ORIGINS` to the concrete DNS names used by clients.
-Published images are signed with keyless cosign.
+
+### Verifying images
+
+Published images are signed with keyless cosign and carry an SBOM, SLSA provenance, and a GitHub build provenance attestation.
+
+```bash
+# Signature
+cosign verify \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp '^https://github.com/suthio/redash-mcp/\.github/workflows/release\.yml@' \
+  ghcr.io/suthio/redash-mcp:latest
+
+# Build provenance attestation
+gh attestation verify oci://ghcr.io/suthio/redash-mcp:latest --repo suthio/redash-mcp
+
+# SBOM
+docker buildx imagetools inspect ghcr.io/suthio/redash-mcp:latest --format '{{json .SBOM}}'
+```
 
 ## Available Tools
 

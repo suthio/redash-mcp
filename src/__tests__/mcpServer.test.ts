@@ -29,7 +29,9 @@ describe("Redash MCP server", () => {
   it.each([MAX_TOOL_INPUT_ELEMENTS - 1, MAX_TOOL_INPUT_ELEMENTS, MAX_TOOL_INPUT_ELEMENTS + 1])(
     "bounds tool arguments at %i elements before calling Redash",
     async (elements) => {
-      const create = jest.spyOn(redashClient, "createWidget").mockResolvedValue({ id: 1 } as never);
+      const create = jest.spyOn(redashClient, "createWidget").mockResolvedValue({
+        id: 1, dashboard_id: 1, width: 1, options: {},
+      });
       const connection = await connectDirectClient();
       try {
         // Three top-level keys plus the options record's keys.
@@ -44,14 +46,22 @@ describe("Redash MCP server", () => {
   );
 
   it("allows a 1,000-widget bulk layout with every supported position field", async () => {
-    const widgets = Array.from({ length: 1_000 }, (_, id) => ({ id, text: "", options: {} }));
-    jest.spyOn(redashClient, "getDashboard").mockResolvedValue({ id: 1, widgets } as never);
-    const update = jest.spyOn(redashClient, "updateWidget").mockResolvedValue({ id: 1 } as never);
+    const widgets = Array.from({ length: 1_000 }, (_, id) => ({
+      id, dashboard_id: 1, width: 1, text: "", options: {},
+    }));
+    jest.spyOn(redashClient, "getDashboard").mockResolvedValue({
+      id: 1, name: "Layout", slug: "layout", tags: [], widgets,
+      is_archived: false, is_draft: false, dashboard_filters_enabled: false,
+      created_at: "2026-01-01", updated_at: "2026-01-01", version: 1,
+    });
+    const update = jest.spyOn(redashClient, "updateWidget").mockImplementation(async (id, data) => ({
+      ...widgets[id], ...data,
+    }));
     const connection = await connectDirectClient();
     try {
       const result = await connection.client.callTool({
         name: "update_dashboard_layout",
-        arguments: { dashboardId: 1, widgets: widgets.map(({id}) => ({
+        arguments: { dashboardId: 1, widgets: widgets.map(({ id }) => ({
           widgetId: id, position: { col: 0, row: id, sizeX: 6, sizeY: 3, autoHeight: false },
         })) },
       });
@@ -139,6 +149,25 @@ describe("Redash MCP server", () => {
 
       expect(result.isError).not.toBe(true);
       expect(getQuerySpy).toHaveBeenCalledWith(42);
+    } finally {
+      await connection.close();
+    }
+  });
+
+  it("defaults alert selector to first on create_alert unless given", async () => {
+    const createAlertSpy = jest.spyOn(redashClient, "createAlert").mockResolvedValue({ id: 1 } as never);
+    const connection = await connectDirectClient();
+    const options = { column: "c", op: ">", value: 1, custom_body: "{{QUERY_RESULT_VALUE}}" };
+
+    try {
+      await connection.client.callTool({ name: "create_alert", arguments: { name: "a", query_id: 1, options } });
+      await connection.client.callTool({
+        name: "create_alert",
+        arguments: { name: "b", query_id: 1, options: { ...options, selector: "max" } },
+      });
+
+      expect(createAlertSpy.mock.calls[0][0].options).toEqual({ selector: "first", ...options });
+      expect(createAlertSpy.mock.calls[1][0].options).toEqual({ ...options, selector: "max" });
     } finally {
       await connection.close();
     }
