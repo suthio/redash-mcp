@@ -282,17 +282,16 @@ export interface RedashWidget {
 
 export interface CreateWidgetRequest {
   dashboard_id: number;
-  visualization_id?: number;
+  visualization_id?: number | null;
   text?: string;
   width: number;
   options?: any;
 }
 
+// Redash overwrites both fields on every update and ignores everything else
 export interface UpdateWidgetRequest {
-  visualization_id?: number;
-  text?: string;
-  width?: number;
-  options?: any;
+  text: string;
+  options: any;
 }
 
 // Query Snippet interfaces
@@ -1428,11 +1427,15 @@ export class RedashClient {
     }
   }
 
-  // Get a specific widget by ID
-  async getWidget(widgetId: number): Promise<RedashWidget> {
+  // Redash has no GET /api/widgets/:id; widgets are only readable through their dashboard
+  async getWidget(widgetId: number, dashboardId: number): Promise<RedashWidget> {
     try {
-      const response = await this.client.get(`/api/widgets/${widgetId}`);
-      return response.data;
+      const dashboard = await this.getDashboard(dashboardId);
+      const widget = (dashboard.widgets || []).find((candidate) => candidate.id === widgetId);
+      if (!widget) {
+        throw new Error(`Widget ${widgetId} does not belong to dashboard ${dashboardId}`);
+      }
+      return widget;
     } catch (error) {
       logger.error(`Error fetching widget ${widgetId}: ${error}`);
       throw new Error(`Failed to fetch widget ${widgetId}: ${error instanceof Error ? error.message : String(error)}`);
@@ -1442,9 +1445,8 @@ export class RedashClient {
   // Create a new widget
   async createWidget(data: CreateWidgetRequest): Promise<RedashWidget> {
     try {
-      // Redash's widgets.py does widget_properties.pop("visualization_id") with no default,
-      // so an omitted key (JSON.stringify drops undefined) raises a server-side 500 for text widgets.
-      const payload = { ...data, visualization_id: data.visualization_id ?? null };
+      // Redash pops visualization_id with no default: an omitted key returns 500
+      const payload = { ...data, visualization_id: data.visualization_id ?? null, options: data.options ?? {} };
       const response = await this.client.post('/api/widgets', payload);
       return response.data;
     } catch (error) {
