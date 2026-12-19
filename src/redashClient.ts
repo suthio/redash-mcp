@@ -744,7 +744,7 @@ export class RedashClient {
   async getDashboardBySlug(slug: string): Promise<RedashDashboard> {
     try {
       const response = await this.client.get(`/api/dashboards/${slug}`, {
-        params: { legacy: null }
+        params: { legacy: true }
       });
       return response.data;
     } catch (error) {
@@ -1249,14 +1249,10 @@ export class RedashClient {
       // Redash replaces options wholesale, so merge to keep selector/muted/template set earlier
       let payload = data;
       if (data.options) {
-        const existing = await this.client.get(`/api/alerts/${alertId}`);
-        const storedOptions = existing.data.options;
-        const options = { ...storedOptions, ...data.options };
-        // Older MCP versions saved valid alert options without selector.
-        // Repair absence only: explicit null/empty/unknown values may carry
-        // version-specific meaning and must not be silently normalized.
-        if (storedOptions && typeof storedOptions === 'object' && !Array.isArray(storedOptions)
-          && !Object.hasOwn(options, 'selector')) {
+        const { options: stored } = await this.getAlert(alertId);
+        const options = { ...stored, ...data.options };
+        // Older alerts may lack a selector. Preserve explicit values, including null.
+        if (stored && typeof stored === 'object' && !Array.isArray(stored) && !Object.hasOwn(options, 'selector')) {
           options.selector = 'first';
         }
         payload = { ...data, options };
@@ -1451,7 +1447,10 @@ export class RedashClient {
   // Create a new widget
   async createWidget(data: CreateWidgetRequest): Promise<RedashWidget> {
     try {
-      const response = await this.client.post('/api/widgets', data);
+      // Redash's widgets.py does widget_properties.pop("visualization_id") with no default,
+      // so an omitted key (JSON.stringify drops undefined) raises a server-side 500 for text widgets.
+      const payload = { ...data, visualization_id: data.visualization_id ?? null };
+      const response = await this.client.post('/api/widgets', payload);
       return response.data;
     } catch (error) {
       logger.error(`Error creating widget: ${error}`);

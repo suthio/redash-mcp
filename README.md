@@ -21,8 +21,8 @@ Model Context Protocol (MCP) server for integrating Redash with AI assistants li
 
 ## Prerequisites
 
-- Node.js (v22.13 or later)
-- Corepack (included with Node.js 22; it selects the pnpm version pinned in `package.json`)
+- Node.js (v26 or later)
+- pnpm (use the version pinned in `package.json` when building from source)
 - Access to a Redash instance
 - Redash API key
 
@@ -70,9 +70,9 @@ Notes:
    cd redash-mcp
    ```
 
-2. Enable Corepack and install dependencies:
+2. Install the pinned pnpm version and project dependencies:
    ```bash
-   corepack enable
+   npm install --global --ignore-scripts --registry=https://npm.flatt.tech/ "$(node -p 'require("./package.json").packageManager')"
    pnpm install
    ```
 
@@ -333,16 +333,36 @@ docker run --rm -p 127.0.0.1:3000:3000 \
 ```
 
 The container runs Streamable HTTP internally on `0.0.0.0:3000`, while the example publishes that port on the host's loopback interface only. Its default Host and Origin allowlists accept localhost access. When placing the container behind an authenticated reverse proxy or a private cluster service, set `MCP_HTTP_ALLOWED_HOSTS` and `MCP_HTTP_ALLOWED_ORIGINS` to the concrete DNS names used by clients.
-Published images are signed with keyless cosign.
+
+### Verifying images
+
+Published images are signed with keyless cosign and carry an SBOM, SLSA provenance, and a GitHub build provenance attestation.
+
+```bash
+# Signature
+cosign verify \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp '^https://github.com/suthio/redash-mcp/\.github/workflows/release\.yml@' \
+  ghcr.io/suthio/redash-mcp:latest
+
+# Build provenance attestation
+gh attestation verify oci://ghcr.io/suthio/redash-mcp:latest --repo suthio/redash-mcp
+
+# SBOM
+docker buildx imagetools inspect ghcr.io/suthio/redash-mcp:latest --format '{{json .SBOM}}'
+```
 
 ## Available Tools
 
-When `update_alert` includes `options`, stored options are retained and an absent
-legacy `selector` is repaired to `first`, matching Redash's evaluation default.
-Use `options: {}` to repair the selector without changing other options. An
-explicit stored selector, including an empty, null, or unknown value, is left
-unchanged; supply a supported selector explicitly to change it. Name-only
-updates do not read or repair alert options.
+### Alert updates
+
+When you pass `options` to `update_alert`, the tool merges your changes with the
+stored options. If a legacy alert has no `selector` key, the tool adds `"first"`
+so Redash can render custom notification templates. Pass `"options": {}` to
+add the missing selector without changing any other settings.
+
+The tool preserves existing selectors, including empty, null, or unknown values,
+unless you supply a replacement. A name-only update leaves options untouched.
 
 ### Query Management
 - `list_queries`: List all available queries in Redash

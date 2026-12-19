@@ -1,5 +1,26 @@
 # Changelog
 
+## [v0.1.2](https://github.com/suthio/redash-mcp/compare/v0.1.1...v0.1.2) - 2026-11-21
+
+- chore(deps): bump sigstore/cosign-installer from 4.1.2 to 4.1.3 by @dependabot[bot] in https://github.com/suthio/redash-mcp/pull/129
+- chore(deps-dev): bump @types/node from 22.20.1 to 26.6.5 by @dependabot[bot] in https://github.com/suthio/redash-mcp/pull/128
+- chore(deps): bump dotenv from 17.4.2 to 18.0.8 by @dependabot[bot] in https://github.com/suthio/redash-mcp/pull/125
+- chore(deps): bump hono from 4.13.5 to 4.13.13 by @dependabot[bot] in https://github.com/suthio/redash-mcp/pull/124
+- chore(deps-dev): bump @playwright/test from 1.62.1 to 1.64.1 by @dependabot[bot] in https://github.com/suthio/redash-mcp/pull/123
+- chore(deps): bump @opentelemetry/sdk-logs from 0.221.0 to 0.223.0 by @dependabot[bot] in https://github.com/suthio/redash-mcp/pull/126
+- Add security scanning to CI and releases by @kahirokunn in https://github.com/suthio/redash-mcp/pull/110
+- chore: upgrade to Node.js 26 and TypeScript 7, refresh dependencies by @kahirokunn in https://github.com/suthio/redash-mcp/pull/131
+
+## [v0.1.1](https://github.com/suthio/redash-mcp/compare/v0.1.0...v0.1.1) - 2026-10-21
+
+- chore(deps): bump zod from 4.4.3 to 4.5.4 by @dependabot[bot] in https://github.com/suthio/redash-mcp/pull/108
+- chore(deps): bump hono from 4.12.34 to 4.13.5 by @dependabot[bot] in https://github.com/suthio/redash-mcp/pull/107
+- chore(deps-dev): bump jest from 30.4.2 to 30.5.0 by @dependabot[bot] in https://github.com/suthio/redash-mcp/pull/106
+- chore(deps): bump stream-json from 3.5.0 to 3.6.0 by @dependabot[bot] in https://github.com/suthio/redash-mcp/pull/105
+- chore(deps): bump axios from 1.19.0 to 1.20.0 by @dependabot[bot] in https://github.com/suthio/redash-mcp/pull/102
+- Use patched Node.js versions in Docker and CI by @kahirokunn in https://github.com/suthio/redash-mcp/pull/119
+- chore(deps): bump @hono/node-server from 2.0.12 to 2.1.5 by @dependabot[bot] in https://github.com/suthio/redash-mcp/pull/98
+
 ## [v0.1.0](https://github.com/suthio/redash-mcp/compare/v0.0.17...v0.1.0) - 2026-10-13
 
 - Add per-request authentication via Authorization header for HTTP transport by @kingspride in https://github.com/suthio/redash-mcp/pull/65

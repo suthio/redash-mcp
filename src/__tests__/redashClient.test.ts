@@ -1,6 +1,5 @@
 import { RedashClient } from '../redashClient.js';
 import axios from 'axios';
-import { jest } from '@jest/globals';
 import { Readable } from 'node:stream';
 import { logger } from '../logger.js';
 import { isToolContentCaptureEnabled } from '../telemetry.js';
@@ -748,9 +747,9 @@ describe('RedashClient', () => {
 
       const result = await client.getDashboardBySlug('test-dashboard');
 
-      expect(mockAxiosInstance.get).toHaveBeenCalledWith('/api/dashboards/test-dashboard', {
-        params: { legacy: null }
-      });
+      const [[url, config]] = mockAxiosInstance.get.mock.calls;
+      const realAxios = jest.requireActual<typeof import('axios')>('axios').default;
+      expect(realAxios.getUri({ ...config, url })).toBe('/api/dashboards/test-dashboard?legacy=true');
       expect(result).toEqual(mockDashboard);
     });
 
@@ -1582,6 +1581,7 @@ describe('RedashClient', () => {
 
       const result = await client.updateAlert(1, updateData);
 
+      expect(mockAxiosInstance.get).not.toHaveBeenCalled();
       expect(mockAxiosInstance.post).toHaveBeenCalledWith('/api/alerts/1', updateData);
       expect(result.name).toBe('Updated Alert');
     });
@@ -1826,6 +1826,22 @@ describe('RedashClient', () => {
       const result = await client.createWidget(widgetData);
 
       expect(mockAxiosInstance.post).toHaveBeenCalledWith('/api/widgets', widgetData);
+      expect(result).toEqual(mockResponse.data);
+    });
+
+    it('should send visualization_id as null for text widgets instead of omitting the key', async () => {
+      // Redash's widgets.py does widget_properties.pop("visualization_id") with no default,
+      // so an omitted key raises a server-side KeyError (HTTP 500) instead of the null branch.
+      const widgetData = { dashboard_id: 1, text: 'Some text', width: 3 };
+      const mockResponse = { data: { id: 2, ...widgetData, visualization_id: null } };
+      mockAxiosInstance.post.mockResolvedValue(mockResponse);
+
+      const result = await client.createWidget(widgetData);
+
+      expect(mockAxiosInstance.post).toHaveBeenCalledWith('/api/widgets', {
+        ...widgetData,
+        visualization_id: null,
+      });
       expect(result).toEqual(mockResponse.data);
     });
   });
