@@ -166,6 +166,14 @@ Host and Origin allowlists protect against DNS rebinding and unwanted browser or
 
 HTTP mode is stateless: the server does not issue `Mcp-Session-Id`, does not provide a standalone GET SSE stream, and handles each `POST /mcp` with a fresh MCP server instance. Both current MCP clients and 2025-era Streamable HTTP clients use that same URL. `GET /mcp` and `DELETE /mcp` return `405 Method Not Allowed`.
 
+The HTTP server rejects JSON bodies larger than 4 MiB with HTTP 413 before
+parsing them. This also applies to chunked requests.
+
+Over HTTP and stdio, each tool call accepts up to 10,000 object keys and array
+entries across all levels of its arguments. The server checks this limit before
+schema validation. A SQL string counts as a single value. A layout update with
+1,000 widgets and all five position fields per widget fits within the limit.
+
 The default bind is localhost-only (`127.0.0.1`) with Host and Origin protection. Browser requests from allowed origins receive CORS response headers; other origins are rejected with `403 Forbidden`.
 
 `GET http://127.0.0.1:3000/healthz` returns `200 OK` with the body `ok` for lightweight health checks. It uses the same Host and Origin allowlists as the MCP endpoint and does not contact Redash. If `MCP_HTTP_PATH=/healthz`, that URL remains the MCP endpoint and the standalone health check is disabled with a startup warning.

@@ -14,6 +14,7 @@ import {
   validateOriginHeader,
 } from "@modelcontextprotocol/server";
 import { cors } from "hono/cors";
+import { MAX_HTTP_REQUEST_BYTES } from "./inputLimits.js";
 import { createRedashMcpServer } from "./index.js";
 import { logger } from "./logger.js";
 import { extractApiKeyFromAuthorizationHeader, runWithRedashApiKey } from "./requestAuth.js";
@@ -53,6 +54,7 @@ export async function startHttpServer(config: HttpServerConfig): Promise<HttpSer
     host: config.host,
     allowedHosts: config.allowedHosts,
     allowedOrigins: config.allowedOrigins,
+    maxRequestBodySize: MAX_HTTP_REQUEST_BYTES,
   });
   const handler = createMcpHandler(
     () => createRedashMcpServer({
@@ -62,6 +64,7 @@ export async function startHttpServer(config: HttpServerConfig): Promise<HttpSer
     }),
     {
       legacy: "stateless",
+      maxRequestBodySize: MAX_HTTP_REQUEST_BYTES,
       onerror: (error) => logger.error(
         `Streamable HTTP transport error: ${error.message}`,
         undefined,
