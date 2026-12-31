@@ -68,7 +68,7 @@
     "@opentelemetry/exporter-metrics-otlp-proto": "^0.301.2",
     "@opentelemetry/exporter-prometheus": "^0.303.0",
     "@opentelemetry/exporter-trace-otlp-grpc": "^0.301.2",
-    "@opentelemetry/exporter-trace-otlp-http": "^0.301.2",
+    "@opentelemetry/exporter-trace-otlp-http": "^0.303.0",
     "@opentelemetry/exporter-trace-otlp-proto": "^0.301.2",
     "@opentelemetry/host-metrics": "^0.40.0",
     "@opentelemetry/instrumentation": "^0.302.0",
