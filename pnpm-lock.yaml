@@ -45,8 +45,8 @@ importers:
         specifier: ^0.303.0
         version: 0.303.0(@opentelemetry/api@1.10.0)
       '@opentelemetry/exporter-trace-otlp-grpc':
-        specifier: ^0.301.2
-        version: 0.301.2(@opentelemetry/api@1.10.0)
+        specifier: ^0.303.0
+        version: 0.303.0(@opentelemetry/api@1.10.0)
       '@opentelemetry/exporter-trace-otlp-http':
         specifier: ^0.301.2
         version: 0.301.2(@opentelemetry/api@1.10.0)
@@ -744,6 +744,12 @@ packages:
 
   '@opentelemetry/exporter-trace-otlp-grpc@0.301.2':
     resolution: {integrity: sha512-hqIU1aT28hHQXf8IG9FQQ0wkabXQoGVbaWTZ5SCsl70ujrc7ZBoWIy+9h89ToxJJ4SvyrcfPqx4onys4U9RnLA==}
+    engines: {node: '>=22.15.0'}
+    peerDependencies:
+      '@opentelemetry/api': ^1.10.0
+
+  '@opentelemetry/exporter-trace-otlp-grpc@0.303.0':
+    resolution: {integrity: sha512-phpwy+AvD1/S5ueqtMUS7iK88/OtGIRxVKUVGrUFjMpebCc6hSK0/Y6k1iYQX1fNS7C8C537dk18iYn/TRCaZQ==}
     engines: {node: '>=22.15.0'}
     peerDependencies:
       '@opentelemetry/api': ^1.10.0
@@ -3174,6 +3180,14 @@ snapshots:
       '@opentelemetry/otlp-grpc-exporter-base': 0.301.2(@opentelemetry/api@1.10.0)
       '@opentelemetry/otlp-transformer': 0.301.2(@opentelemetry/api@1.10.0)
       '@opentelemetry/sdk-trace': 3.1.1(@opentelemetry/api@1.10.0)
+
+  '@opentelemetry/exporter-trace-otlp-grpc@0.303.0(@opentelemetry/api@1.10.0)':
+    dependencies:
+      '@opentelemetry/api': 1.10.0
+      '@opentelemetry/otlp-exporter-base': 0.303.0(@opentelemetry/api@1.10.0)
+      '@opentelemetry/otlp-grpc-exporter-base': 0.303.0(@opentelemetry/api@1.10.0)
+      '@opentelemetry/otlp-transformer': 0.303.0(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-trace': 3.2.0(@opentelemetry/api@1.10.0)
 
   '@opentelemetry/exporter-trace-otlp-http@0.301.2(@opentelemetry/api@1.10.0)':
     dependencies:
