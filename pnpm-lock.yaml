@@ -97,7 +97,7 @@ importers:
         version: 10.1.0(supports-color@8.1.1)
       stream-chain:
         specifier: ^4.4.2
-        version: 4.4.2
+        version: 4.4.3
       stream-json:
         specifier: ^3.9.0
         version: 3.9.0
@@ -2353,8 +2353,8 @@ packages:
     resolution: {integrity: sha512-XlkWvfIm6RmsWtNJx+uqtKLS8eqFbxUg0ZzLXqY0caEy9l7hruX8IpiDnjsLavoBgqCCR71TqWO8MaXYheJ3RQ==}
     engines: {node: '>=10'}
 
-  stream-chain@4.4.2:
-    resolution: {integrity: sha512-6WQtf7XW70N8/IXV4DfpTswi0VHTahsB0nO5UlLGp5HarJN+Q7VHT5HvBMlH9x0x77e+kJFnQkhkCdvFkwv2Vw==}
+  stream-chain@4.4.3:
+    resolution: {integrity: sha512-bVeANBrBws1IZ+sTJssaQFaUaXjxVAj36gK8rS9eqxR2ibf4+BXcbQ/MuRIjSOXyZlcJXRUharTpNKoF9/JmZA==}
 
   stream-json@3.9.0:
     resolution: {integrity: sha512-kL2w6owYCdzCRApK9/9HI7Vgrd+0iWE5tTGc8P/AS2AdPoHcFTQwUek66sbMpfaX73lgHvDN+u1AoRC/dzB1Hw==}
@@ -4828,11 +4828,11 @@ snapshots:
     dependencies:
       escape-string-regexp: 2.0.0
 
-  stream-chain@4.4.2: {}
+  stream-chain@4.4.3: {}
 
   stream-json@3.9.0:
     dependencies:
-      stream-chain: 4.4.2
+      stream-chain: 4.4.3
 
   string-length@4.0.2:
     dependencies:
